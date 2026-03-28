@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HookBot — Discord Webhook Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#070b14;color:#e2e8f0;min-height:100vh}
+.header{background:#0f1629;border-bottom:1px solid #1e293b;padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:22px;font-weight:700;color:#f1f5f9}
+.header h1 span{color:#5865F2}
+.badge{background:rgba(88,101,242,.15);color:#7289da;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot.green{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.5)}
+.dot.orange{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,.5)}
+.tabs{display:flex;gap:0;background:#0f1629;border-bottom:1px solid #1e293b;padding:0 32px}
+.tab{padding:14px 24px;cursor:pointer;font-size:14px;font-weight:500;color:#64748b;border-bottom:2px solid transparent;transition:all .2s}
+.tab:hover{color:#5865F2}
+.tab.active{color:#5865F2;border-bottom-color:#5865F2}
+.content{max-width:1100px;margin:24px auto;padding:0 24px;animation:fadeUp .4s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes barGrow{from{width:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+.card{background:#111827;border:1px solid #1e293b;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.card h3{font-size:15px;font-weight:600;margin-bottom:14px;color:#f1f5f9}
+.info-card{background:rgba(88,101,242,.08);border:1px solid rgba(88,101,242,.2);border-radius:10px;padding:16px;margin-bottom:16px}
+.info-card h4{font-size:14px;font-weight:600;color:#7289da;margin-bottom:6px}
+.info-card p{font-size:13px;color:#94a3b8;line-height:1.6}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:.5px;padding:10px 14px;border-bottom:1px solid #1e293b}
+td{padding:12px 14px;border-bottom:1px solid rgba(30,41,59,.5);font-size:13px;color:#cbd5e1}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600}
+.pill.success{background:rgba(34,197,94,.15);color:#4ade80}
+.pill.sent{background:rgba(88,101,242,.15);color:#7289da}
+.pill.pending{background:rgba(245,158,11,.15);color:#fbbf24}
+.pill.error{background:rgba(239,68,68,.15);color:#f87171}
+
+/* Discord-style message */
+.discord-channel{background:#1a2236;border:1px solid #1e293b;border-radius:12px;overflow:hidden;margin-bottom:16px}
+.channel-header{background:#111827;padding:12px 16px;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:#f1f5f9}
+.channel-header .hash{color:#5865F2;font-size:18px}
+.discord-msg{padding:12px 16px;display:flex;gap:12px;border-bottom:1px solid rgba(30,41,59,.2)}
+.discord-msg:last-child{border-bottom:none}
+.avatar{width:40px;height:40px;border-radius:50%;background:#5865F2;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.msg-content{flex:1}
+.msg-author{font-size:14px;font-weight:600;color:#7289da;margin-bottom:2px}
+.msg-author span{font-size:11px;color:#475569;font-weight:400;margin-left:8px}
+.msg-text{font-size:13px;color:#cbd5e1;line-height:1.5}
+.msg-embed{background:#111827;border-left:3px solid #5865F2;border-radius:0 8px 8px 0;padding:12px;margin-top:8px;font-size:13px}
+.msg-embed .embed-title{font-size:14px;font-weight:600;color:#7289da;margin-bottom:6px}
+.msg-embed .embed-field{display:inline-block;min-width:120px;margin:4px 12px 4px 0}
+.msg-embed .embed-field .label{font-size:11px;color:#64748b;text-transform:uppercase;font-weight:600}
+.msg-embed .embed-field .val{font-size:13px;color:#e2e8f0;margin-top:2px}
+
+.flow-step{display:flex;align-items:center;gap:16px;margin-bottom:16px}
+.flow-icon{font-size:32px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#1a2236;border:1px solid #1e293b;border-radius:12px;flex-shrink:0}
+.flow-detail h4{font-size:14px;font-weight:600;color:#f1f5f9;margin-bottom:2px}
+.flow-detail p{font-size:12px;color:#64748b}
+.int-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.int-card{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:18px;text-align:center}
+.int-card .icon{font-size:30px;margin-bottom:8px}
+.int-card h4{font-size:14px;font-weight:600;color:#f1f5f9;margin-bottom:4px}
+.int-card p{font-size:12px;color:#64748b}
+.int-card .status{margin-top:8px;font-size:12px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-bottom:20px}
+.stat-card{background:#111827;border:1px solid #1e293b;border-radius:12px;padding:20px;text-align:center}
+.stat-card .num{font-size:32px;font-weight:700;color:#5865F2}
+.stat-card .label{font-size:13px;color:#64748b;margin-top:4px}
+.bar-wrap{margin-bottom:12px}
+.bar-label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;color:#94a3b8}
+.bar{height:10px;border-radius:99px;background:#1e293b;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;animation:barGrow .8s ease forwards}
+.log-entry{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;padding:8px 12px;border-bottom:1px solid rgba(30,41,59,.3);display:flex;gap:12px}
+.log-time{color:#64748b;flex-shrink:0;min-width:75px}
+.log-msg{color:#4ade80}
+.log-msg.blue{color:#7289da}
+.log-msg.yellow{color:#fbbf24}
+.perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.perm-item{display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5e1;padding:8px 12px;background:#1a2236;border-radius:8px}
+.perm-item .check{color:#4ade80}
+.perm-item .deny{color:#f87171}
+footer{text-align:center;padding:24px;font-size:13px;color:#475569;border-top:1px solid #1e293b;margin-top:32px}
+.hidden{display:none}
+.typing{display:inline-flex;gap:4px;padding:4px 0}.typing span{width:6px;height:6px;background:#5865F2;border-radius:50%;animation:pulse 1.2s infinite}.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+</style>
+</head>
+<body>
+
+<div class="header">
+<h1>🤖 Hook<span>Bot</span></h1>
+<span class="badge"><span class="dot green"></span> Bot Online</span>
+</div>
+
+<div class="tabs">
+<div class="tab active" onclick="showTab(0)">Live Channel</div>
+<div class="tab" onclick="showTab(1)">Webhook Setup</div>
+<div class="tab" onclick="showTab(2)">Integrations</div>
+<div class="tab" onclick="showTab(3)">Analytics</div>
+</div>
+
+<!-- Tab 1: Live Channel -->
+<div class="content tab-content" id="tab0">
+<div class="info-card">
+<h4>💡 How It Works</h4>
+<p>An external API sends data to a webhook URL. The bot formats the payload into clean Discord embeds and delivers them to your dedicated channel in real-time. No polling, no delays — instant delivery.</p>
+</div>
+<div class="discord-channel">
+<div class="channel-header"><span class="hash">#</span> api-notifications</div>
+<div id="msgFeed">
+<div class="discord-msg">
+<div class="avatar">🤖</div>
+<div class="msg-content">
+<div class="msg-author">HookBot <span>Today at 2:14 PM</span></div>
+<div class="msg-embed">
+<div class="embed-title">🟢 New Order Received</div>
+<div class="embed-field"><div class="label">Order ID</div><div class="val">#ORD-4821</div></div>
+<div class="embed-field"><div class="label">Customer</div><div class="val">Sarah Johnson</div></div>
+<div class="embed-field"><div class="label">Amount</div><div class="val">$127.50</div></div>
+<div class="embed-field"><div class="label">Status</div><div class="val"><span class="pill success">Confirmed</span></div></div>
+</div>
+</div>
+</div>
+<div class="discord-msg">
+<div class="avatar">🤖</div>
+<div class="msg-content">
+<div class="msg-author">HookBot <span>Today at 2:08 PM</span></div>
+<div class="msg-embed">
+<div class="embed-title">⚠️ Payment Alert</div>
+<div class="embed-field"><div class="label">Type</div><div class="val">Refund Requested</div></div>
+<div class="embed-field"><div class="label">Order</div><div class="val">#ORD-4807</div></div>
+<div class="embed-field"><div class="label">Amount</div><div class="val">$45.00</div></div>
+<div class="embed-field"><div class="label">Status</div><div class="val"><span class="pill pending">Pending Review</span></div></div>
+</div>
+</div>
+</div>
+<div class="discord-msg">
+<div class="avatar">🤖</div>
+<div class="msg-content">
+<div class="msg-author">HookBot <span>Today at 1:55 PM</span></div>
+<div class="msg-embed">
+<div class="embed-title">🟢 New Order Received</div>
+<div class="embed-field"><div class="label">Order ID</div><div class="val">#ORD-4820</div></div>
+<div class="embed-field"><div class="label">Customer</div><div class="val">Mike Chen</div></div>
+<div class="embed-field"><div class="label">Amount</div><div class="val">$89.99</div></div>
+<div class="embed-field"><div class="label">Status</div><div class="val"><span class="pill success">Confirmed</span></div></div>
+</div>
+</div>
+</div>
+<div class="discord-msg">
+<div class="avatar">🤖</div>
+<div class="msg-content">
+<div class="msg-author">HookBot <span>Today at 1:42 PM</span></div>
+<div class="msg-embed">
+<div class="embed-title">🔴 Error Detected</div>
+<div class="embed-field"><div class="label">Service</div><div class="val">Payment Gateway</div></div>
+<div class="embed-field"><div class="label">Error</div><div class="val">Timeout after 30s</div></div>
+<div class="embed-field"><div class="label">Status</div><div class="val"><span class="pill error">Auto-Retrying</span></div></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="card">
+<h3>📡 Delivery Log</h3>
+<div id="logContainer">
+<div class="log-entry"><span class="log-time">14:14:02</span><span class="log-msg blue">[WEBHOOK] Payload received from API (order.created)</span></div>
+<div class="log-entry"><span class="log-time">14:14:02</span><span class="log-msg">[FORMAT] Built embed: New Order #ORD-4821</span></div>
+<div class="log-entry"><span class="log-time">14:14:03</span><span class="log-msg">[DISCORD] Message sent to #api-notifications</span></div>
+<div class="log-entry"><span class="log-time">14:08:01</span><span class="log-msg blue">[WEBHOOK] Payload received from API (payment.refund)</span></div>
+<div class="log-entry"><span class="log-time">14:08:01</span><span class="log-msg">[DISCORD] Message sent to #api-notifications</span></div>
+</div>
+</div>
+</div>
+
+<!-- Tab 2: Webhook Setup -->
+<div class="content tab-content hidden" id="tab1">
+<div class="info-card">
+<h4>⚙️ Webhook Configuration</h4>
+<p>One webhook URL receives data from your API. The bot parses the payload, formats it into a Discord embed, and posts to the channel. Set up once, runs forever.</p>
+</div>
+<div class="card">
+<h3>🔄 Webhook Pipeline</h3>
+<div style="padding:8px 0">
+<div class="flow-step">
+<div class="flow-icon">🌐</div>
+<div class="flow-detail"><h4>1. External API Sends Data</h4><p>Your API or service hits the webhook URL with a JSON payload</p></div>
+</div>
+<div style="text-align:center;color:#1e293b;margin:-8px 0">↓</div>
+<div class="flow-step">
+<div class="flow-icon">🤖</div>
+<div class="flow-detail"><h4>2. Bot Receives & Validates</h4><p>HookBot validates the payload, checks auth token, parses fields</p></div>
+</div>
+<div style="text-align:center;color:#1e293b;margin:-8px 0">↓</div>
+<div class="flow-step">
+<div class="flow-icon">🎨</div>
+<div class="flow-detail"><h4>3. Format Discord Embed</h4><p>Maps data fields to a rich embed with title, fields, color, and timestamp</p></div>
+</div>
+<div style="text-align:center;color:#1e293b;margin:-8px 0">↓</div>
+<div class="flow-step">
+<div class="flow-icon">📨</div>
+<div class="flow-detail"><h4>4. Post to Channel</h4><p>Delivers formatted message to #api-notifications with correct permissions</p></div>
+</div>
+</div>
+</div>
+<div class="card">
+<h3>🔐 Channel Permissions</h3>
+<p style="font-size:13px;color:#94a3b8;margin-bottom:12px">#api-notifications channel permissions configured for clean delivery:</p>
+<div class="perm-grid">
+<div class="perm-item"><span class="check">✅</span> HookBot — Send Messages</div>
+<div class="perm-item"><span class="check">✅</span> HookBot — Embed Links</div>
+<div class="perm-item"><span class="check">✅</span> HookBot — Attach Files</div>
+<div class="perm-item"><span class="check">✅</span> HookBot — Read Messages</div>
+<div class="perm-item"><span class="deny">❌</span> @everyone — Send Messages</div>
+<div class="perm-item"><span class="check">✅</span> @everyone — Read Messages</div>
+<div class="perm-item"><span class="check">✅</span> Admin — Manage Channel</div>
+<div class="perm-item"><span class="deny">❌</span> @everyone — Add Reactions</div>
+</div>
+</div>
+<div class="card">
+<h3>🛠️ Webhook Settings</h3>
+<table>
+<thead><tr><th>Setting</th><th>Value</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Webhook URL</td><td><code style="color:#7289da;background:#1a2236;padding:2px 6px;border-radius:4px">https://hookbot.app/wh/a8f3...</code></td><td>Keep secret — anyone with URL can post</td></tr>
+<tr><td>Target Channel</td><td><span class="pill sent">#api-notifications</span></td><td>Dedicated channel, read-only for members</td></tr>
+<tr><td>Auth Token</td><td><span class="pill success">Configured</span></td><td>Validates incoming requests</td></tr>
+<tr><td>Rate Limit</td><td><span class="pill sent">30 msg/min</span></td><td>Discord API limit per channel</td></tr>
+<tr><td>Retry on Fail</td><td><span class="pill success">3 attempts</span></td><td>Exponential backoff</td></tr>
+<tr><td>Error Alerts</td><td><span class="pill success">DM to Admin</span></td><td>Notifies you if webhook fails</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<!-- Tab 3: Integrations -->
+<div class="content tab-content hidden" id="tab2">
+<div class="info-card">
+<h4>🔗 Connected Services</h4>
+<p>The bot bridges your external API to Discord. All connections are authenticated and monitored.</p>
+</div>
+<div class="int-grid">
+<div class="int-card"><div class="icon">🌐</div><h4>External API</h4><p>Your data source (orders, alerts, events)</p><div class="status"><span class="dot green"></span><span class="pill success">Connected</span></div></div>
+<div class="int-card"><div class="icon">🤖</div><h4>HookBot</h4><p>Webhook receiver + formatter</p><div class="status"><span class="dot green"></span><span class="pill success">Online</span></div></div>
+<div class="int-card"><div class="icon">💬</div><h4>Discord API</h4><p>Bot token + channel delivery</p><div class="status"><span class="dot green"></span><span class="pill success">Authenticated</span></div></div>
+<div class="int-card"><div class="icon">🔔</div><h4>Notifications</h4><p>Error alerts via DM</p><div class="status"><span class="dot green"></span><span class="pill success">Active</span></div></div>
+<div class="int-card"><div class="icon">📊</div><h4>Logging</h4><p>Delivery tracking + history</p><div class="status"><span class="dot green"></span><span class="pill success">Recording</span></div></div>
+<div class="int-card"><div class="icon">⚡</div><h4>Zapier / Make</h4><p>Optional workflow triggers</p><div class="status"><span class="dot orange"></span><span class="pill pending">Available</span></div></div>
+</div>
+</div>
+
+<!-- Tab 4: Analytics -->
+<div class="content tab-content hidden" id="tab3">
+<div class="stat-grid">
+<div class="stat-card"><div class="num">842</div><div class="label">Messages Delivered (30d)</div></div>
+<div class="stat-card"><div class="num" style="color:#4ade80">99.6%</div><div class="label">Delivery Success</div></div>
+<div class="stat-card"><div class="num">0.8s</div><div class="label">Avg Latency</div></div>
+<div class="stat-card"><div class="num" style="color:#f87171">3</div><div class="label">Errors (30d)</div></div>
+</div>
+<div class="card">
+<h3>📈 Daily Message Volume (Last 7 Days)</h3>
+<div style="padding:8px 0">
+<div class="bar-wrap"><div class="bar-label"><span>Mon</span><span>124</span></div><div class="bar"><div class="bar-fill" style="width:82%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Tue</span><span>138</span></div><div class="bar"><div class="bar-fill" style="width:91%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Wed</span><span>112</span></div><div class="bar"><div class="bar-fill" style="width:74%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Thu</span><span>151</span></div><div class="bar"><div class="bar-fill" style="width:100%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Fri</span><span>143</span></div><div class="bar"><div class="bar-fill" style="width:95%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Sat</span><span>89</span></div><div class="bar"><div class="bar-fill" style="width:59%;background:#5865F2"></div></div></div>
+<div class="bar-wrap"><div class="bar-label"><span>Sun</span><span>85</span></div><div class="bar"><div class="bar-fill" style="width:56%;background:#5865F2"></div></div></div>
+</div>
+</div>
+<div class="card">
+<h3>🛠️ System Health</h3>
+<table>
+<thead><tr><th>Metric</th><th>Status</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Bot Uptime (30d)</td><td><span class="pill success">Healthy</span></td><td>99.9%</td></tr>
+<tr><td>Webhook Failures</td><td><span class="pill success">Low</span></td><td>3 / 842</td></tr>
+<tr><td>Discord API Latency</td><td><span class="pill success">Fast</span></td><td>0.8s avg</td></tr>
+<tr><td>Queue Depth</td><td><span class="pill success">Clear</span></td><td>0 pending</td></tr>
+<tr><td>Last Error</td><td><span class="pill pending">Resolved</span></td><td>3 days ago — timeout</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<footer>Built with Discord.js + Webhooks — Portfolio Demo — AI Automation Specialist</footer>
+
+<script>
+function showTab(n){
+document.querySelectorAll('.tab').forEach(function(t,i){t.classList.toggle('active',i===n)});
+document.querySelectorAll('.tab-content').forEach(function(c,i){c.classList.toggle('hidden',i!==n);if(i===n){c.style.animation='none';c.offsetHeight;c.style.animation='fadeUp .4s ease'}});
+}
+
+// Animate new message arriving
+setTimeout(function(){
+var feed=document.getElementById('msgFeed');
+var msg=document.createElement('div');
+msg.className='discord-msg';
+msg.style.animation='slideIn .4s ease';
+msg.innerHTML='<div class="avatar">\uD83E\uDD16</div><div class="msg-content"><div class="msg-author">HookBot <span>Today at 2:18 PM</span></div><div class="msg-embed"><div class="embed-title">\uD83D\uDFE2 New Order Received</div><div class="embed-field"><div class="label">Order ID</div><div class="val">#ORD-4822</div></div><div class="embed-field"><div class="label">Customer</div><div class="val">Alex Rivera</div></div><div class="embed-field"><div class="label">Amount</div><div class="val">$215.00</div></div><div class="embed-field"><div class="label">Status</div><div class="val"><span class="pill success">Confirmed</span></div></div></div></div>';
+feed.insertBefore(msg,feed.firstChild);
+
+var log=document.getElementById('logContainer');
+var entries=[
+{time:'14:18:01',msg:'[WEBHOOK] Payload received from API (order.created)',cls:'blue'},
+{time:'14:18:01',msg:'[FORMAT] Built embed: New Order #ORD-4822',cls:''},
+{time:'14:18:02',msg:'[DISCORD] Message sent to #api-notifications',cls:''}
+];
+entries.reverse().forEach(function(e,i){
+setTimeout(function(){
+var el=document.createElement('div');
+el.className='log-entry';
+el.innerHTML='<span class="log-time">'+e.time+'</span><span class="log-msg '+e.cls+'">'+e.msg+'</span>';
+el.style.opacity='0';
+log.insertBefore(el,log.firstChild);
+requestAnimationFrame(function(){el.style.transition='all .3s';el.style.opacity='1'});
+},i*300);
+});
+},3000);
+</script>
+</body>
+</html>
